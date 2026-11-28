@@ -1,5 +1,5 @@
 const { createApp } = Vue
-const API_BASE_URL = `${window.location.protocol}//${window.location.hostname}:3000/api`
+const API_BASE_URL = `https://course-work-backend.onrender.com`;
 
 function getCartId() {
   let cartId = localStorage.getItem('aftaclass-cart-id')
