@@ -74,6 +74,8 @@ body {
     }
 
     #course-section {
+      display: flex;
+      flex-direction: column;
       margin: 0 40px 40px;
     }
 
@@ -89,14 +91,25 @@ body {
       display: flex;
       align-items: end;
       flex: 1 1 720px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 12px;
       min-width: 0;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--white);
     }
 
     .course-sort-form {
-      flex: 0 1 220px;
-      min-width: 180px;
+      display: flex;
+      align-items: end;
+      flex: 0 1 340px;
+      gap: 12px;
+      min-width: 260px;
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--white);
     }
 
     .course-search,
@@ -108,12 +121,9 @@ body {
       flex: 2 1 240px;
     }
 
-    .course-search-form .course-filter {
-      flex: 1 1 150px;
-    }
-
+    .course-search-form .course-filter,
     .course-sort-form .course-filter {
-      width: 100%;
+      flex: 1 1 150px;
     }
 
     .course-search label,
@@ -1023,7 +1033,10 @@ body {
     @media (max-width: 900px) {
       body { padding-right: 24px; padding-left: 24px; }
       .course-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .course-search-form { flex-basis: 100%; }
+      .course-search-form {
+        flex-basis: 100%;
+        flex-wrap: wrap;
+      }
     }
 
     @media (max-width: 600px) {
@@ -1043,6 +1056,10 @@ body {
       .catalog-intro h2 { font-size: 2.15rem; }
       .course-search-form,
       .course-sort-form { flex-basis: 100%; }
+      .course-sort-form {
+        flex-wrap: wrap;
+        min-width: 0;
+      }
       .course-grid { grid-template-columns: 1fr; }
       .course-card { padding: 0; }
       .course-card-top,

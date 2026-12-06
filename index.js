@@ -25,7 +25,8 @@ createApp({
       selectedSubject: '',
       maxPrice: 100,
       minSeats: 0,
-      sortBy: 'default',
+      sortBy: 'price',
+      sortOrder: 'asc',
       userName: '',
       lastOrder: { userName: '', lessons: [] },
       loading: true,
@@ -60,22 +61,23 @@ createApp({
       })
 
       return filtered.sort((first, second) => {
+        let comparison
+
         switch (this.sortBy) {
-          case 'price-asc':
-            return first.price - second.price
-          case 'price-desc':
-            return second.price - first.price
-          case 'seats-asc':
-            return first.availableSeats - second.availableSeats
-          case 'seats-desc':
-            return second.availableSeats - first.availableSeats
-          case 'location-asc':
-            return (first.location || '').localeCompare(second.location || '', undefined, { sensitivity: 'base' })
-          case 'location-desc':
-            return (second.location || '').localeCompare(first.location || '', undefined, { sensitivity: 'base' })
+          case 'price':
+            comparison = first.price - second.price
+            break
+          case 'seats':
+            comparison = first.availableSeats - second.availableSeats
+            break
+          case 'location':
+            comparison = (first.location || '').localeCompare(second.location || '', undefined, { sensitivity: 'base' })
+            break
           default:
             return 0
         }
+
+        return this.sortOrder === 'desc' ? -comparison : comparison
       })
     }
   },

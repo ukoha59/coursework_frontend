@@ -80,15 +80,18 @@
             </form>
             <form class="course-sort-form" aria-label="Sort lessons" @submit.prevent>
               <div class="course-filter">
-                <label for="sort-lessons">Sort lessons</label>
+                <label for="sort-lessons">Sort by</label>
                 <select id="sort-lessons" v-model="sortBy">
-                  <option value="default">Default order</option>
-                  <option value="price-asc">Price: low to high</option>
-                  <option value="price-desc">Price: high to low</option>
-                  <option value="seats-asc">Seats: fewest first</option>
-                  <option value="seats-desc">Seats: most first</option>
-                  <option value="location-asc">Location: A to Z</option>
-                  <option value="location-desc">Location: Z to A</option>
+                  <option value="price">Price</option>
+                  <option value="seats">Available seats</option>
+                  <option value="location">Location</option>
+                </select>
+              </div>
+              <div class="course-filter">
+                <label for="sort-order">Order</label>
+                <select id="sort-order" v-model="sortOrder">
+                  <option value="asc">Ascending</option>
+                  <option value="desc">Descending</option>
                 </select>
               </div>
             </form>
