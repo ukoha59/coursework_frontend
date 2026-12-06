@@ -42,35 +42,57 @@
               <p class="section-kicker">YOUR NEXT CHAPTER STARTS HERE</p>
               <h2>Find your focus<span>.</span></h2>
             </div>
-            <p class="catalog-summary">{{ lessons.length }} lessons <span aria-hidden="true">·</span> {{ subjects.length }} subjects</p>
           </div>
-          <form class="course-toolbar" role="search" @submit.prevent>
-            <div class="course-search">
-              <label for="course-search-input">Search lessons</label>
-              <div class="course-search-control">
-                <input id="course-search-input" type="search" v-model="searchQuery" placeholder="Search for a lesson...">
-                <button type="submit" aria-label="Search lessons">
-                  <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                </button>
+          <div class="course-toolbar">
+            <form class="course-search-form" role="search" @submit.prevent>
+              <div class="course-search">
+                <label for="course-search-input">Search lessons</label>
+                <div class="course-search-control">
+                  <input id="course-search-input" type="search" v-model="searchQuery" placeholder="Name, teacher, location, price, seats...">
+                  <button type="submit" aria-label="Search lessons">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                  </button>
+                </div>
               </div>
-            </div>
-            <div class="course-filter">
-              <label for="subject-filter">Subject</label>
-              <select id="subject-filter" v-model="selectedSubject">
-                <option value="">All subjects</option>
-                <option v-for="subject in subjects" :key="subject" :value="subject">{{ subject }}</option>
-              </select>
-            </div>
-            <div class="course-filter">
-              <label for="price-filter">Maximum price</label>
-              <select id="price-filter" v-model.number="maxPrice">
-                <option :value="100">Any price</option>
-                <option :value="25">Up to {{ formatPrice(25) }}</option>
-                <option :value="35">Up to {{ formatPrice(35) }}</option>
-                <option :value="50">Up to {{ formatPrice(50) }}</option>
-              </select>
-            </div>
-          </form>
+              <div class="course-filter">
+                <label for="subject-filter">Subject</label>
+                <select id="subject-filter" v-model="selectedSubject">
+                  <option value="">All subjects</option>
+                  <option v-for="subject in subjects" :key="subject" :value="subject">{{ subject }}</option>
+                </select>
+              </div>
+              <div class="course-filter">
+                <label for="price-filter">Maximum price</label>
+                <select id="price-filter" v-model.number="maxPrice">
+                  <option :value="100">Any price</option>
+                  <option :value="25">Up to {{ formatPrice(25) }}</option>
+                  <option :value="35">Up to {{ formatPrice(35) }}</option>
+                  <option :value="50">Up to {{ formatPrice(50) }}</option>
+                </select>
+              </div>
+              <div class="course-filter">
+                <label for="seats-filter">Minimum seats</label>
+                <select id="seats-filter" v-model.number="minSeats">
+                  <option :value="0">Any number</option>
+                  <option v-for="seats in 5" :key="seats" :value="seats">{{ seats }}+ {{ seats === 1 ? 'seat' : 'seats' }}</option>
+                </select>
+              </div>
+            </form>
+            <form class="course-sort-form" aria-label="Sort lessons" @submit.prevent>
+              <div class="course-filter">
+                <label for="sort-lessons">Sort lessons</label>
+                <select id="sort-lessons" v-model="sortBy">
+                  <option value="default">Default order</option>
+                  <option value="price-asc">Price: low to high</option>
+                  <option value="price-desc">Price: high to low</option>
+                  <option value="seats-asc">Seats: fewest first</option>
+                  <option value="seats-desc">Seats: most first</option>
+                  <option value="location-asc">Location: A to Z</option>
+                  <option value="location-desc">Location: Z to A</option>
+                </select>
+              </div>
+            </form>
+          </div>
 
           <section class="course-results" aria-labelledby="course-results-title">
             <div class="results-heading">
@@ -84,11 +106,21 @@
             </div>
             <div v-else-if="filteredLessons.length" class="course-grid">
               <article v-for="lesson in filteredLessons" :key="lesson.id" class="course-card">
+                <img
+                  v-if="lesson.imageUrl"
+                  class="course-card-image"
+                  :src="lesson.imageUrl"
+                  :alt="`${lesson.title} class`"
+                  loading="lazy"
+                >
                 <div class="course-card-top">
                   <p class="course-subject">{{ lesson.subject }}</p>
                   <span class="course-duration"><i class="fa-regular fa-clock" aria-hidden="true"></i> {{ lesson.duration }}</span>
                 </div>
                 <h3>{{ lesson.title }}</h3>
+                <p v-if="lesson.location" class="course-location">
+                  <i class="fa-solid fa-location-dot" aria-hidden="true"></i> {{ lesson.location }}
+                </p>
                 <p class="course-description">{{ lesson.description }}</p>
                 <dl class="course-details">
                   <div class="instructor-detail"><dt>WITH</dt><dd>{{ lesson.instructor }}</dd></div>

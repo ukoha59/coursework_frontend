@@ -24,6 +24,8 @@ createApp({
       searchQuery: '',
       selectedSubject: '',
       maxPrice: 100,
+      minSeats: 0,
+      sortBy: 'default',
       userName: '',
       lastOrder: { userName: '', lessons: [] },
       loading: true,
@@ -37,14 +39,43 @@ createApp({
     },
     filteredLessons() {
       const query = this.searchQuery.trim().toLowerCase()
+      const filtered = this.lessons.filter((lesson) => {
+        const searchableDetails = [
+          lesson.title,
+          lesson.subject,
+          lesson.description,
+          lesson.instructor,
+          lesson.location,
+          lesson.availableSeats,
+          lesson.price,
+          this.formatPrice(lesson.price)
+        ].join(' ').toLowerCase()
 
-      return this.lessons.filter((lesson) => {
         const matchesSubject = !this.selectedSubject || lesson.subject === this.selectedSubject
         const matchesPrice = lesson.price <= this.maxPrice
-        const searchableDetails =
-          `${lesson.title} ${lesson.subject} ${lesson.description} ${lesson.instructor}`.toLowerCase()
+        const matchesSeats = lesson.availableSeats >= this.minSeats
+        const matchesQuery = !query || searchableDetails.includes(query)
 
-        return matchesSubject && matchesPrice && (!query || searchableDetails.includes(query))
+        return matchesSubject && matchesPrice && matchesSeats && matchesQuery
+      })
+
+      return filtered.sort((first, second) => {
+        switch (this.sortBy) {
+          case 'price-asc':
+            return first.price - second.price
+          case 'price-desc':
+            return second.price - first.price
+          case 'seats-asc':
+            return first.availableSeats - second.availableSeats
+          case 'seats-desc':
+            return second.availableSeats - first.availableSeats
+          case 'location-asc':
+            return (first.location || '').localeCompare(second.location || '', undefined, { sensitivity: 'base' })
+          case 'location-desc':
+            return (second.location || '').localeCompare(first.location || '', undefined, { sensitivity: 'base' })
+          default:
+            return 0
+        }
       })
     }
   },
