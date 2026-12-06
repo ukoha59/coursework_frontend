@@ -710,9 +710,9 @@ body {
     }
 
     .course-toolbar {
-      display: grid;
-      grid-template-columns: minmax(240px, 1fr) minmax(170px, 220px) minmax(170px, 220px);
+      display: flex;
       align-items: end;
+      flex-wrap: wrap;
       gap: 14px;
       padding: 18px;
       border: 1px solid var(--line);
@@ -1061,8 +1061,8 @@ body {
         min-width: 0;
       }
       .course-grid { grid-template-columns: 1fr; }
-      .course-card { padding: 0; }
-      .course-card-top,
+      .course-card { padding: 5px;  margin-top:5px}
+      .course-card-top { margin: 10px 12px; }
       .course-card h3,
       .course-location,
       .course-description,
