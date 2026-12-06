@@ -127,6 +127,7 @@ createApp({
           body: JSON.stringify({ lessonId })
         })
         this.cartItems = result.items
+        this.syncLessonSeats(result.items)
       } catch (error) {
         this.errorMessage = error.message
         await this.loadLessons()
@@ -140,6 +141,7 @@ createApp({
           { method: 'DELETE' }
         )
         this.cartItems = result.items
+        await this.loadLessons()
       } catch (error) {
         this.errorMessage = error.message
       }
@@ -172,8 +174,15 @@ createApp({
         this.checkingOut = false
       }
     },
-    isInCart(lessonId) {
-      return this.cartItems.some((lesson) => lesson.id === lessonId)
+    cartQuantity(lessonId) {
+      const cartItem = this.cartItems.find((lesson) => lesson.id === lessonId)
+      return cartItem ? cartItem.quantity : 0
+    },
+    syncLessonSeats(cartItems) {
+      cartItems.forEach((cartItem) => {
+        const lesson = this.lessons.find((item) => item.id === cartItem.id)
+        if (lesson) lesson.availableSeats = cartItem.availableSeats
+      })
     },
     formatPrice(amount) {
       return new Intl.NumberFormat('en-MU', {

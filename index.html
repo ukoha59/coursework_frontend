@@ -131,9 +131,9 @@
                 </dl>
                 <div class="course-card-footer">
                   <span class="seat-status" :class="{ 'seat-status-low': lesson.availableSeats <= 2 }"><span></span>{{ lesson.availableSeats }} {{ lesson.availableSeats === 1 ? 'seat' : 'seats' }} left</span>
-                <button type="button" :disabled="lesson.availableSeats < 1 || isInCart(lesson.id)" @click="addToCart(lesson.id)">
-                  {{ lesson.availableSeats < 1 ? 'Fully booked' : (isInCart(lesson.id) ? 'Added to cart' : 'Add to cart') }}
-                </button>
+                  <button type="button" :disabled="lesson.availableSeats < 1" @click="addToCart(lesson.id)">
+                    {{ lesson.availableSeats < 1 ? 'Fully booked' : (cartQuantity(lesson.id) ? 'Add another seat' : 'Add to cart') }}
+                  </button>
                 </div>
               </article>
             </div>
@@ -145,14 +145,15 @@
       <section v-else-if="page === 'cart'" class="checkout-panel">
         <h1>Your cart</h1>
         <p v-if="errorMessage" class="feedback error-message" role="alert">{{ errorMessage }}</p>
+        <p v-if="cartItems.length" class="feedback">Seats in your cart are held for 15 minutes.</p>
         <p v-if="!cartItems.length" class="feedback">Your cart is empty.</p>
         <ul v-else class="cart-list">
           <li v-for="lesson in cartItems" :key="lesson.id" class="cart-item">
             <div>
               <h2>{{ lesson.title }}</h2>
-              <p>{{ lesson.subject }} · {{ formatPrice(lesson.price) }} · {{ lesson.availableSeats }} seats remaining</p>
+              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ lesson.availableSeats }} remaining</p>
             </div>
-            <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove</button>
+            <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove one seat</button>
           </li>
         </ul>
         <div class="page-actions">
@@ -169,9 +170,9 @@
           <li v-for="lesson in cartItems" :key="lesson.id" class="cart-item">
             <div>
               <h2>{{ lesson.title }}</h2>
-              <p>{{ lesson.subject }} · {{ formatPrice(lesson.price) }} · {{ lesson.availableSeats }} seats remaining</p>
+              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ lesson.availableSeats }} remaining</p>
             </div>
-            <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove</button>
+            <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove one seat</button>
           </li>
         </ul>
         <p v-else class="feedback">Your cart is empty. Add a lesson before checking out.</p>
@@ -193,7 +194,7 @@
         <p>Thank you, {{ lastOrder.userName }}. Your lessons are booked.</p>
         <ul class="success-lessons">
           <li v-for="lesson in lastOrder.lessons" :key="lesson.id">
-            {{ lesson.title }} — {{ lesson.remainingSeats }} seats remaining
+            {{ lesson.title }} × {{ lesson.quantity }} — {{ lesson.remainingSeats }} {{ lesson.remainingSeats === 1 ? 'seat' : 'seats' }} remaining
           </li>
         </ul>
         <button type="button" @click="goHome">Return to home</button>
