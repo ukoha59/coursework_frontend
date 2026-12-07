@@ -1,10 +1,5 @@
 const { createApp } = Vue
-const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
-const API_BASE_URL = window.location.port === '3002'
-  ? '/api'
-  : isLocalHost
-    ? 'http://127.0.0.1:3002/api'
-    : 'https://course-work-backend.onrender.com/api'
+const API_BASE_URL = 'https://course-work-backend.onrender.com/api'
 
 createApp({
   data() {
