@@ -18,7 +18,7 @@
       <button class="brand-button" type="button" @click="goHome">AftaClass<span>.</span></button>
       <button class="cart-button" type="button" @click="showCart" aria-label="Open cart">
         <i class="fa-solid fa-cart-shopping" aria-hidden="true"></i>
-        Cart <span class="cart-count">{{ cartItems.length }}</span>
+        Cart <span class="cart-count">{{ cartSeatCount }}</span>
       </button>
     </header>
 
@@ -48,7 +48,7 @@
               <div class="course-search">
                 <label for="course-search-input">Search lessons</label>
                 <div class="course-search-control">
-                  <input id="course-search-input" type="search" v-model="searchQuery" placeholder="Name, teacher, location, price, seats...">
+                  <input id="course-search-input" type="search" v-model="searchQuery" @input="onSearchInput" placeholder="Name, teacher, location, price, seats...">
                   <button type="submit" aria-label="Search lessons">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                   </button>
@@ -82,14 +82,15 @@
               <div class="course-filter">
                 <label for="sort-lessons">Sort by</label>
                 <select id="sort-lessons" v-model="sortBy">
+                  <option value="subject">Subject</option>
                   <option value="price">Price</option>
-                  <option value="seats">Available seats</option>
+                  <option value="availableSeats">Available seats</option>
                   <option value="location">Location</option>
                 </select>
               </div>
               <div class="course-filter">
                 <label for="sort-order">Order</label>
-                <select id="sort-order" v-model="sortOrder">
+                <select id="sort-order" v-model="sortDirection">
                   <option value="asc">Ascending</option>
                   <option value="desc">Descending</option>
                 </select>
@@ -130,9 +131,9 @@
                   <div class="price-detail"><dt>PER COURSE</dt><dd>{{ formatPrice(lesson.price) }}</dd></div>
                 </dl>
                 <div class="course-card-footer">
-                  <span class="seat-status" :class="{ 'seat-status-low': lesson.availableSeats <= 2 }"><span></span>{{ lesson.availableSeats }} {{ lesson.availableSeats === 1 ? 'seat' : 'seats' }} left</span>
-                  <button type="button" :disabled="lesson.availableSeats < 1" @click="addToCart(lesson.id)">
-                    {{ lesson.availableSeats < 1 ? 'Fully booked' : (cartQuantity(lesson.id) ? 'Add another seat' : 'Add to cart') }}
+                  <span class="seat-status" :class="{ 'seat-status-low': remainingSeats(lesson) <= 2 }"><span></span>{{ remainingSeats(lesson) }} {{ remainingSeats(lesson) === 1 ? 'seat' : 'seats' }} left</span>
+                  <button type="button" :disabled="remainingSeats(lesson) < 1" @click="addToCart(lesson.id)">
+                    {{ remainingSeats(lesson) < 1 ? 'Fully booked' : (isInCart(lesson.id) ? 'Add another seat' : 'Add to cart') }}
                   </button>
                 </div>
               </article>
@@ -145,17 +146,18 @@
       <section v-else-if="page === 'cart'" class="checkout-panel">
         <h1>Your cart</h1>
         <p v-if="errorMessage" class="feedback error-message" role="alert">{{ errorMessage }}</p>
-        <p v-if="cartItems.length" class="feedback">Seats in your cart are held for 15 minutes.</p>
+        <p v-if="cartItems.length" class="feedback">Seats are confirmed when you complete checkout.</p>
         <p v-if="!cartItems.length" class="feedback">Your cart is empty.</p>
         <ul v-else class="cart-list">
           <li v-for="lesson in cartItems" :key="lesson.id" class="cart-item">
             <div>
               <h2>{{ lesson.title }}</h2>
-              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ lesson.availableSeats }} remaining</p>
+              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ remainingSeats(lesson) }} remaining</p>
             </div>
             <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove one seat</button>
           </li>
         </ul>
+        <p v-if="cartItems.length" class="feedback">{{ cartSeatCount }} {{ cartSeatCount === 1 ? 'seat' : 'seats' }} · {{ formatPrice(cartTotal) }} total</p>
         <div class="page-actions">
           <button type="button" class="secondary-button" @click="goHome">Continue browsing</button>
           <button type="button" :disabled="!cartItems.length" @click="page = 'checkout'; errorMessage = ''">Continue to checkout</button>
@@ -170,7 +172,7 @@
           <li v-for="lesson in cartItems" :key="lesson.id" class="cart-item">
             <div>
               <h2>{{ lesson.title }}</h2>
-              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ lesson.availableSeats }} remaining</p>
+              <p>{{ lesson.subject }} · {{ lesson.quantity }} {{ lesson.quantity === 1 ? 'seat' : 'seats' }} · {{ formatPrice(lesson.price * lesson.quantity) }} total · {{ remainingSeats(lesson) }} remaining</p>
             </div>
             <button class="secondary-button" type="button" @click="removeFromCart(lesson.id)">Remove one seat</button>
           </li>
@@ -178,10 +180,14 @@
         <p v-else class="feedback">Your cart is empty. Add a lesson before checking out.</p>
         <form class="checkout-form" @submit.prevent="checkout">
           <label for="user-name">Your name</label>
-          <input id="user-name" v-model.trim="userName" name="userName" autocomplete="name" required>
+          <input id="user-name" v-model.trim="userName" @input="onNameInput" name="userName" autocomplete="name" required>
+          <label for="user-phone">Phone number</label>
+          <input id="user-phone" v-model.trim="userPhone" @input="onPhoneInput" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required>
+          <label for="user-email">Email (optional)</label>
+          <input id="user-email" v-model.trim="userEmail" name="email" type="email" autocomplete="email">
           <div class="page-actions">
             <button class="secondary-button" type="button" @click="page = 'cart'">Back to cart</button>
-            <button type="submit" :disabled="!cartItems.length || checkingOut">
+            <button type="submit" :disabled="!isCheckoutValid || checkingOut">
               {{ checkingOut ? 'Booking...' : 'Complete checkout' }}
             </button>
           </div>

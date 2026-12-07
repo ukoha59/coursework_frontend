@@ -1,33 +1,27 @@
 const { createApp } = Vue
-const API_BASE_URL = 'https://course-work-backend.onrender.com/api'
-
-function getCartId() {
-  let cartId = localStorage.getItem('aftaclass-cart-id')
-
-  if (!cartId) {
-    cartId = window.crypto && window.crypto.randomUUID
-      ? window.crypto.randomUUID()
-      : `cart-${Date.now()}-${Math.random().toString(36).slice(2)}`
-    localStorage.setItem('aftaclass-cart-id', cartId)
-  }
-
-  return cartId
-}
+const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname)
+const API_BASE_URL = window.location.port === '3002'
+  ? '/api'
+  : isLocalHost
+    ? 'http://127.0.0.1:3002/api'
+    : 'https://course-work-backend.onrender.com/api'
 
 createApp({
   data() {
     return {
       page: 'home',
-      cartId: getCartId(),
       lessons: [],
       cartItems: [],
       searchQuery: '',
       selectedSubject: '',
       maxPrice: 100,
       minSeats: 0,
-      sortBy: 'price',
-      sortOrder: 'asc',
+      sortBy: 'subject',
+      sortDirection: 'asc',
+      searchTimeout: null,
       userName: '',
+      userPhone: '',
+      userEmail: '',
       lastOrder: { userName: '', lessons: [] },
       loading: true,
       checkingOut: false,
@@ -40,49 +34,43 @@ createApp({
     },
     filteredLessons() {
       const query = this.searchQuery.trim().toLowerCase()
-      const filtered = this.lessons.filter((lesson) => {
-        const searchableDetails = [
-          lesson.title,
-          lesson.subject,
-          lesson.description,
-          lesson.instructor,
-          lesson.location,
-          lesson.availableSeats,
-          lesson.price,
-          this.formatPrice(lesson.price)
-        ].join(' ').toLowerCase()
+      const direction = this.sortDirection === 'asc' ? 1 : -1
 
+      return this.lessons.filter((lesson) => {
         const matchesSubject = !this.selectedSubject || lesson.subject === this.selectedSubject
         const matchesPrice = lesson.price <= this.maxPrice
         const matchesSeats = lesson.availableSeats >= this.minSeats
-        const matchesQuery = !query || searchableDetails.includes(query)
+        const searchableDetails =
+          `${lesson.title} ${lesson.subject} ${lesson.location} ${lesson.description} ${lesson.instructor} ${lesson.price} ${lesson.availableSeats}`.toLowerCase()
 
-        return matchesSubject && matchesPrice && matchesSeats && matchesQuery
+        return matchesSubject && matchesPrice && matchesSeats && (!query || searchableDetails.includes(query))
+      }).sort((first, second) => {
+        const firstValue = first[this.sortBy]
+        const secondValue = second[this.sortBy]
+        const comparison = this.sortBy === 'price' || this.sortBy === 'availableSeats'
+          ? Number(firstValue) - Number(secondValue)
+          : String(firstValue || '').localeCompare(String(secondValue || ''), undefined, {
+            sensitivity: 'base'
+          })
+
+        return comparison * direction || first.id - second.id
       })
-
-      return filtered.sort((first, second) => {
-        let comparison
-
-        switch (this.sortBy) {
-          case 'price':
-            comparison = first.price - second.price
-            break
-          case 'seats':
-            comparison = first.availableSeats - second.availableSeats
-            break
-          case 'location':
-            comparison = (first.location || '').localeCompare(second.location || '', undefined, { sensitivity: 'base' })
-            break
-          default:
-            return 0
-        }
-
-        return this.sortOrder === 'desc' ? -comparison : comparison
-      })
+    },
+    cartSeatCount() {
+      return this.cartItems.reduce((total, lesson) => total + lesson.quantity, 0)
+    },
+    cartTotal() {
+      return this.cartItems.reduce((total, lesson) => total + lesson.price * lesson.quantity, 0)
+    },
+    isCheckoutValid() {
+      const isNameValid = /^[a-zA-Z\s]+$/.test(this.userName.trim())
+      const isPhoneValid = /^\d+$/.test(this.userPhone.trim())
+      const hasItems = this.cartItems.length > 0
+      return isNameValid && isPhoneValid && hasItems
     }
   },
   async mounted() {
-    await Promise.all([this.loadLessons(), this.loadCart()])
+    await this.loadLessons()
   },
   methods: {
     async request(url, options = {}) {
@@ -93,7 +81,7 @@ createApp({
           ...options.headers
         }
       })
-      const result = await response.json()
+      const result = await response.json().catch(() => ({}))
 
       if (!response.ok) {
         throw new Error(result.error || 'The request could not be completed.')
@@ -103,86 +91,138 @@ createApp({
     },
     async loadLessons() {
       this.loading = true
+      this.errorMessage = ''
       try {
-        this.lessons = await this.request('/api/lessons')
+        this.lessons = await this.request('/lessons')
       } catch (error) {
         this.errorMessage = error.message
       } finally {
         this.loading = false
       }
     },
-    async loadCart() {
-      try {
-        const result = await this.request(`/api/cart/${encodeURIComponent(this.cartId)}`)
-        this.cartItems = result.items
-      } catch (error) {
-        this.errorMessage = error.message
+    addToCart(lessonId) {
+      this.errorMessage = ''
+      const lesson = this.lessons.find((item) => item.id === lessonId)
+      if (!lesson || this.remainingSeats(lesson) < 1) return
+
+      const existing = this.cartItems.find((item) => item.id === lessonId)
+      if (existing) {
+        existing.quantity += 1
+      } else {
+        this.cartItems.push({ ...lesson, quantity: 1 })
       }
     },
-    async addToCart(lessonId) {
+    removeFromCart(lessonId) {
       this.errorMessage = ''
-      try {
-        const result = await this.request(`/api/cart/${encodeURIComponent(this.cartId)}/items`, {
-          method: 'POST',
-          body: JSON.stringify({ lessonId })
-        })
-        this.cartItems = result.items
-        this.syncLessonSeats(result.items)
-      } catch (error) {
-        this.errorMessage = error.message
-        await this.loadLessons()
+      const existing = this.cartItems.find((item) => item.id === lessonId)
+      if (!existing) return
+
+      existing.quantity -= 1
+      if (existing.quantity <= 0) {
+        this.cartItems = this.cartItems.filter((item) => item.id !== lessonId)
       }
     },
-    async removeFromCart(lessonId) {
+    showCart() {
       this.errorMessage = ''
-      try {
-        const result = await this.request(
-          `/api/cart/${encodeURIComponent(this.cartId)}/items/${lessonId}`,
-          { method: 'DELETE' }
-        )
-        this.cartItems = result.items
-        await this.loadLessons()
-      } catch (error) {
-        this.errorMessage = error.message
-      }
+      this.page = this.page === 'cart' ? 'home' : 'cart'
     },
-    async showCart() {
-      this.errorMessage = ''
-      await this.loadCart()
-      this.page = 'cart'
+    onNameInput(e) {
+      this.userName = e.target.value.replace(/[^a-zA-Z\s]/g, '')
+    },
+    onPhoneInput(e) {
+      this.userPhone = e.target.value.replace(/\D/g, '')
+    },
+    onSearchInput() {
+      clearTimeout(this.searchTimeout)
+      this.searchTimeout = setTimeout(async () => {
+        const query = this.searchQuery.trim()
+        if (!query) {
+          await this.loadLessons()
+          return
+        }
+        this.loading = true
+        try {
+          this.lessons = await this.request(`/search?q=${encodeURIComponent(query)}`)
+        } catch (err) {
+          this.errorMessage = err.message
+        } finally {
+          this.loading = false
+        }
+      }, 300)
     },
     async checkout() {
       this.errorMessage = ''
+
+      if (!this.userName.trim() || !/^[a-zA-Z\s]+$/.test(this.userName.trim())) {
+        this.errorMessage = 'Name is required and must contain letters only.'
+        return
+      }
+
+      if (!this.userPhone.trim() || !/^\d+$/.test(this.userPhone.trim())) {
+        this.errorMessage = 'Phone number is required and must contain numbers only.'
+        return
+      }
+
+      if (!this.cartItems.length) {
+        this.errorMessage = 'Your cart is empty.'
+        return
+      }
+
       this.checkingOut = true
 
       try {
-        const order = await this.request(`/api/checkout/${encodeURIComponent(this.cartId)}`, {
+        // 1. POST fetch: Save new order to MongoDB 'orders' collection
+        const order = await this.request('/orders', {
           method: 'POST',
-          body: JSON.stringify({ userName: this.userName })
+          body: JSON.stringify({
+            name: this.userName.trim(),
+            phone: this.userPhone.trim(),
+            email: this.userEmail.trim(),
+            lessons: this.cartItems.map((l) => ({
+              id: l.id,
+              title: l.title,
+              price: l.price,
+              quantity: l.quantity
+            })),
+            space: this.cartSeatCount,
+            totalPrice: this.cartTotal
+          })
         })
-        this.lastOrder = order
+
+        // 2. PUT fetch: Update available lesson spaces in MongoDB for each booked lesson
+        for (const item of this.cartItems) {
+          const newSpace = Math.max(item.availableSeats - item.quantity, 0)
+          await this.request(`/lessons/${item.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ availableSeats: newSpace })
+          })
+          const lesson = this.lessons.find((l) => l.id === item.id)
+          if (lesson) lesson.availableSeats = newSpace
+        }
+
+        this.lastOrder = {
+          userName: this.userName.trim(),
+          lessons: this.cartItems.map((item) => ({
+            ...item,
+            remainingSeats: Math.max(item.availableSeats - item.quantity, 0)
+          }))
+        }
+
         this.cartItems = []
-        order.lessons.forEach((bookedLesson) => {
-          const lesson = this.lessons.find((item) => item.id === bookedLesson.id)
-          if (lesson) lesson.availableSeats = bookedLesson.remainingSeats
-        })
         this.page = 'success'
       } catch (error) {
         this.errorMessage = error.message
-        await Promise.all([this.loadCart(), this.loadLessons()])
+        await this.loadLessons()
       } finally {
         this.checkingOut = false
       }
     },
-    cartQuantity(lessonId) {
-      const cartItem = this.cartItems.find((lesson) => lesson.id === lessonId)
-      return cartItem ? cartItem.quantity : 0
+    isInCart(lessonId) {
+      return this.cartItems.some((lesson) => lesson.id === lessonId)
     },
-    syncLessonSeats(cartItems) {
-      cartItems.forEach((cartItem) => {
-        const lesson = this.lessons.find((item) => item.id === cartItem.id)
-        if (lesson) lesson.availableSeats = cartItem.availableSeats
-      })
+    remainingSeats(lesson) {
+      const cartItem = this.cartItems.find((item) => item.id === lesson.id)
+      return Math.max(lesson.availableSeats - (cartItem ? cartItem.quantity : 0), 0)
     },
     formatPrice(amount) {
       return new Intl.NumberFormat('en-MU', {
@@ -191,8 +231,11 @@ createApp({
         maximumFractionDigits: 0
       }).format(amount)
     },
-    scrollToCourses() {
-      document.getElementById('course-section').scrollIntoView({ behavior: 'smooth' })
+    async scrollToCourses() {
+      if (this.page !== 'home') this.goHome()
+      await Vue.nextTick()
+      const courseSection = document.getElementById('course-section')
+      if (courseSection) courseSection.scrollIntoView({ behavior: 'smooth' })
     },
     goHome() {
       this.errorMessage = ''
